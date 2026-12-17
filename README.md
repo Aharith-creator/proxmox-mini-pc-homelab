@@ -35,7 +35,8 @@ My TecMojo 6U rack follows a standard **Patch Panel -> Switch -> Compute -> Stor
 * **Built & Organized the 10-Inch Rack:** Mounted the patch panel at 1U, the switch at 2U, and my Dell OptiPlex Micro and first Lenovo ThinkCentre Tiny below inside the TecMojo 6U rack.
 * **Wiped Windows & Installed Proxmox VE:** Flashed Proxmox VE 9.3 onto a USB drive (using Rufus in DD mode after running into a few write conflicts), booted the Dell via `F12`, and set up a static IP so I can manage the whole cluster from my browser.
 * **Set Up Linux Practice Environments:** Switched Proxmox over to the free update repo and started spinning up **Ubuntu Server** and **Rocky Linux** VMs to get comfortable with both `apt` and `dnf` workflows.
-* **3D Printing Custom Mounts (In Progress):** Slicing and printing custom brackets so every mini PC mounts cleanly into the 10-inch rails. *(Had to troubleshoot a mid-print clog caused by a low Z-offset and heat creep—documented the fix in [`docs/troubleshooting-log.md`](docs/troubleshooting-log.md)).*
+* **3D Printing Custom Mounts (In Progress):** Slicing and printing custom brackets on my Creality Ender-3 V3 so every mini PC mounts cleanly into the 10-inch rails.
+
 
 ## Next Steps
 - [x] Mount the patch panel, switch, Dell "Brain," and ThinkCentre Tiny in the TecMojo 6U rack
