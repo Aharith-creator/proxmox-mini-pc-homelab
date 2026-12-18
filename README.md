@@ -2,12 +2,12 @@
 
 I'm building a compact 10-inch mini PC homelab from scratch to learn Linux server administration, virtualization, and networking—and to host my own Minecraft and Jellyfin servers without paying for cloud hosting.
 
-Instead of cramming everything onto one box, I split the jobs across dedicated mini PCs mounted inside a **TecMojo 6U 10-inch server rack**, with a Dell OptiPlex Micro acting as the central "Brain" running Proxmox VE.
+Instead of cramming everything onto one box, I split the jobs across dedicated mini PCs mounted inside a **TecMojo 6U 10-inch server rack**, with a primary control node acting as the central "Brain" running Proxmox VE.
 
 ![TecMojo 10-Inch Mini PC Homelab Rack](images/homelab-rack.jpg)
 
 ## Why I Built This
-I wanted real hands-on practice with the Linux systems used in IT careers (Ubuntu Server and Rocky Linux) while building something actually useful at home. Running a multi-node cluster also keeps heavy game traffic on my Minecraft server from making movies buffer on Jellyfin.
+I wanted real hands-on practice with the Linux systems used in IT careers (Ubuntu Server and Rocky Linux) while building something actually useful at home. Running a multi-node Proxmox cluster also keeps heavy game traffic on my Minecraft server from making movies buffer on Jellyfin.
 
 ## Rack Layout & Wiring (Top to Bottom)
 My TecMojo 6U rack follows a standard **Patch Panel -> Switch -> Compute -> Storage** order so short 6-inch patch cables can drop straight down from the patch panel into the switch without blocking the servers below:
@@ -17,32 +17,51 @@ My TecMojo 6U rack follows a standard **Patch Panel -> Switch -> Compute -> Stor
       │
 [1U: 10-Inch Patch Panel]
       │ (6-inch slim patch cables)
-[2U: Gigabit Switch]
-      ├── [3U] Dell OptiPlex Micro ("Brain") ──► Proxmox cluster control, Pi-hole, Tailscale, Uptime Kuma
-      ├── [4U] Lenovo ThinkCentre Tiny #1    ──► Dedicated Minecraft Server
-      ├── [5U] Lenovo ThinkCentre Tiny #2    ──► Jellyfin Media Server
-      └── [6U] Storage Bay / Shelf           ──► Movies, shows, and automated VM backups
+[2U: TP-Link TL-SG1005P 5-Port Gigabit PoE+ Switch]
+      ├── [3U] Lenovo ThinkCentre Tiny #1 ("brain") ──► Proxmox cluster control, Pi-hole, Tailscale, Uptime Kuma
+      ├── [4U] Lenovo ThinkCentre Tiny #2 ("node2") ──► Dedicated Minecraft Server
+      ├── [5U] Dell OptiPlex 3050 Micro ("node3")    ──► Jellyfin Media Server
+      └── [6U] Storage Bay / Shelf                   ──► Movies, shows, and automated VM backups
 ```
 
 ## The Hardware
 * **Rack Enclosure:** TecMojo 6U 10-inch Desktop Server Rack
-* **Networking:** 1U 10-inch Patch Panel + Gigabit Ethernet Switch
-* **The "Brain" (Control Node):** Dell OptiPlex Micro running Proxmox VE 9.3 (`brain.homelab.local`)
-* **Compute Nodes:** Lenovo ThinkCentre Tiny PCs (dedicated Minecraft + Jellyfin nodes)
-* **Custom Rack Hardware:** 3D-printed 10-inch rack mounts printed on a Creality Ender-3 V3 using ELEGOO PLA
+* **Networking:** 1U 10-inch Patch Panel + **TP-Link TL-SG1005P** (5-port Gigabit unmanaged switch with 4× PoE+ ports, 65W budget)
+* **The "Brain" (`brain`):** Lenovo ThinkCentre Tiny running Proxmox VE 9.3
+* **Compute Nodes (`node2` & `node3`):** Lenovo ThinkCentre Tiny (dedicated Minecraft host) + Dell OptiPlex 3050 Micro (dedicated Jellyfin media server)
+* **Custom Rack Hardware:** 3D-printed 10-inch 1U rack mounts sliced in Creality Print and printed on a Creality Ender-3 V3
+
+## Network Architecture & Static IP Map
+All Proxmox nodes and persistent services use static IP addresses on a private `10.10.10.0/24` subnet so cluster communication (`corosync`) and local routing never break after a reboot.
+
+| Hostname | Role | Hardware | Static IP | Port / UI |
+| :--- | :--- | :--- | :--- | :--- |
+| `brain` | Proxmox VE Control Node | Lenovo ThinkCentre Tiny | `10.10.10.X` | `:8006` |
+| `node2` | Proxmox VE Cluster Node | Lenovo ThinkCentre Tiny | `10.10.10.X` | `:8006` |
+| `node3` | Proxmox VE Cluster Node | Dell OptiPlex 3050 Micro | `10.10.10.X` | `:8006` |
+| `mc-server` | Minecraft Server (VM/LXC) | Hosted on `node2` | `10.10.10.X` | `:25565` |
+| `jellyfin` | Jellyfin Media Server (LXC) | Hosted on `node3` | `10.10.10.X` | `:8096` |
 
 ## What I've Done So Far
-* **Built & Organized the 10-Inch Rack:** Mounted the patch panel at 1U, the switch at 2U, and my Dell OptiPlex Micro and first Lenovo ThinkCentre Tiny below inside the TecMojo 6U rack.
-* **Wiped Windows & Installed Proxmox VE:** Flashed Proxmox VE 9.3 onto a USB drive (using Rufus in DD mode after running into a few write conflicts), booted the Dell via `F12`, and set up a static IP so I can manage the whole cluster from my browser.
+* **Built & Reorganized the 10-Inch Rack:** Mounted the patch panel at 1U and the TP-Link TL-SG1005P switch at 2U inside the TecMojo 6U rack, cleanly shutting down `brain` (`shutdown -h now`) to reroute cables and organize the compute nodes below.
+* **Configured Time & NTP Synchronization:** Updated the Proxmox system time zone to `America/New_York` and enabled automatic NTP syncing (`timedatectl set-ntp true`) so cluster logs and tasks stay accurate.
+* **Built a Multi-Node Proxmox VE 9.3 Cluster:**
+  * Flashed Proxmox VE 9.3 onto `node2` (resolving front-panel USB 3.0 enumeration issues by booting from a rear USB 2.0 port) and assigned it a static IP.
+  * Created the Proxmox cluster on `brain` and joined `node2` so both machines are managed from one web dashboard.
 * **Set Up Linux Practice Environments:** Switched Proxmox over to the free update repo and started spinning up **Ubuntu Server** and **Rocky Linux** VMs to get comfortable with both `apt` and `dnf` workflows.
-* **3D Printing Custom Mounts (In Progress):** Slicing and printing custom brackets on my Creality Ender-3 V3 so every mini PC mounts cleanly into the 10-inch rails.
+* **3D Printing Custom Mounts (In Progress):** Slicing and printing custom 10-inch 1U rack brackets on my Creality Ender-3 V3 for the TP-Link TL-SG1005P switch, Lenovo ThinkCentre Tiny units, and Dell OptiPlex 3050 Micro.
 
+## Troubleshooting Lessons Learned
+* **USB Enumeration on Lenovo Tiny:** Front blue USB 3.0 ports can trigger `unable to enumerate USB device` during early Linux kernel boot—switching to a rear black USB 2.0 port fixes it immediately.
+* **2-Node Cluster Quorum:** While operating temporarily with 2 nodes, `pvecm expected 1` restores management access if one node goes offline for maintenance until the 3rd node (`node3`) is joined.
 
 ## Next Steps
-- [x] Mount the patch panel, switch, Dell "Brain," and ThinkCentre Tiny in the TecMojo 6U rack
-- [x] Install Proxmox VE 9.3 on the Dell "Brain" node
-- [ ] Finish printing the remaining 10-inch rackmount brackets on the Ender-3 V3
-- [ ] Install Proxmox on the Lenovo ThinkCentre Tiny nodes and join them to the cluster
-- [ ] Spin up the Minecraft server on ThinkCentre #1
-- [ ] Set up Jellyfin + media storage on ThinkCentre #2
+- [x] Mount the patch panel, switch, and mini PCs in the TecMojo 6U rack
+- [x] Install Proxmox VE 9.3 on `brain` and `node2` with static IPs
+- [x] Create the Proxmox cluster and join `node2` to `brain`
+- [ ] Finish printing the 10-inch 1U mounts for the TP-Link TL-SG1005P and Dell OptiPlex 3050 Micro on the Ender-3 V3
+- [ ] Install Proxmox VE on `node3` (Dell OptiPlex 3050 Micro) and join it to the cluster
+- [ ] Spin up the new Minecraft server on `node2`
+- [ ] Set up Jellyfin + media storage on `node3`
 - [ ] Add Tailscale for remote access and automate nightly backups
+
